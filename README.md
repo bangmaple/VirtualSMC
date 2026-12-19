@@ -1,3 +1,5 @@
+> **Branch `hp-probook-4-g1i`:** HP ProBook 4 G1i changes to SMCSuperIO (fan RPM via ACPI, no EC port race) and SMCBatteryManager (HP adapter and battery data). See [HP-PROBOOK.md](HP-PROBOOK.md).
+
 VirtualSMC
 ========
 
