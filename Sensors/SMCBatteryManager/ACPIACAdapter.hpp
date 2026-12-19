@@ -46,6 +46,7 @@ private:
 	 *  Relevant ACPI methods
 	 */
 	static constexpr const char *AcpiPowerSource = "_PSR";
+	static constexpr const char *AcpiAdapterWatts = "ACWT";
 
 	/**
 	 *  Current adapter ACPI device

@@ -124,6 +124,20 @@ public:
 	 */
 	bool averageRateAvailable {false};
 
+	/**
+	 *  Static supplement (CBIS) values. CBIS is evaluated only once, but every static refresh
+	 *  starts from a fresh BatteryInfo, so keep them here and re-apply them on each refresh.
+	 */
+	uint16_t supplementManufactureDate {0};
+
+	/**
+	 *  HP fork: charge inhibit via the ACPI method CHGI (SSDT-HPBATS v3.3).
+	 *
+	 *  @return CHGI result (0 ok, 1 refused, 2 error, 0xFF n/a), -1 no device/alloc, -2 method missing
+	 */
+	int setChargeInhibit(bool on);
+	BatteryInfo::BatteryManufacturerData supplementManufacturerData {};
+
 private:
 	uint32_t getNumberFromArray(OSArray *array, uint32_t index);
 

@@ -111,6 +111,10 @@ struct BatteryInfo {
  */
 struct ACAdapterInfo {
 	bool connected {false};
+	/**
+	 *  Adapter rating in watts from optional ACPI method ACWT (HP fork), 0 if unknown
+	 */
+	uint32_t watts {0};
 };
 
 /**

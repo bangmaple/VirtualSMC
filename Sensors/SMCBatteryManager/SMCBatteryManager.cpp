@@ -115,6 +115,36 @@ bool SMCBatteryManager::start(IOService *provider) {
 	VirtualSMCAPI::addKey(KeyBRSC, vsmcPlugin.data, VirtualSMCAPI::valueWithUint16(40, new BRSC, SMC_KEY_ATTRIBUTE_READ | SMC_KEY_ATTRIBUTE_WRITE | SMC_KEY_ATTRIBUTE_PRIVATE_WRITE));
 	VirtualSMCAPI::addKey(KeyBSIn, vsmcPlugin.data, VirtualSMCAPI::valueWithUint8(0, new BSIn));
 
+	// HP fork (battery-health-20261215)
+	// BDVT: AppleSmartBatteryManager publishes the "VAC-T" PM feature only if this SMC key exists;
+	// System Settings shows Battery Health / Manage battery longevity only with VAC-T. -smcbmnovact disables.
+	if (!checkKernelArgument("-smcbmnovact"))
+		VirtualSMCAPI::addKey(KeyBDVT, vsmcPlugin.data, VirtualSMCAPI::valueWithFlag(false, new BDVT,
+			SMC_KEY_ATTRIBUTE_READ | SMC_KEY_ATTRIBUTE_WRITE | SMC_KEY_ATTRIBUTE_ATOMIC));
+	// Charge control (AlDente): BCLM limit and CH0B/CH0C inhibit, through SSDT-HPBATS v3.3 CHGI (HP WMI SBTC).
+	// Opt-in with -smcbmchg. Without it the keys are absent and only a leftover HP mode 1 is undone at boot.
+	{
+		bool chg = checkKernelArgument("-smcbmchg");
+		BatteryManager::getShared()->chargeControlInit(chg);
+		if (chg) {
+			VirtualSMCAPI::addKey(KeyBCLM, vsmcPlugin.data, VirtualSMCAPI::valueWithUint8(100, new BCLM,
+				SMC_KEY_ATTRIBUTE_READ | SMC_KEY_ATTRIBUTE_WRITE | SMC_KEY_ATTRIBUTE_FUNCTION));
+			VirtualSMCAPI::addKey(KeyCH0B, vsmcPlugin.data, VirtualSMCAPI::valueWithData(nullptr, 1, SmcKeyTypeHex, new CH0B,
+				SMC_KEY_ATTRIBUTE_READ | SMC_KEY_ATTRIBUTE_WRITE | SMC_KEY_ATTRIBUTE_PRIVATE_WRITE));
+			VirtualSMCAPI::addKey(KeyCH0C, vsmcPlugin.data, VirtualSMCAPI::valueWithData(nullptr, 1, SmcKeyTypeHex, new CH0C,
+				SMC_KEY_ATTRIBUTE_READ | SMC_KEY_ATTRIBUTE_WRITE | SMC_KEY_ATTRIBUTE_PRIVATE_WRITE));
+		}
+	}
+	// Power keys (flt, watts) for AlDente/Stats/iStat. -smcbmnopwr disables, -smcbmnopsys skips the Psys MSR.
+	if (!checkKernelArgument("-smcbmnopwr")) {
+		powerKeysInit(!checkKernelArgument("-smcbmnopsys"));
+		VirtualSMCAPI::addKey(KeyPDTR, vsmcPlugin.data, VirtualSMCAPI::valueWithFlt(0, new PDTR, SMC_KEY_ATTRIBUTE_READ));
+		VirtualSMCAPI::addKey(KeyPPBR, vsmcPlugin.data, VirtualSMCAPI::valueWithFlt(0, new PPBR, SMC_KEY_ATTRIBUTE_READ));
+		VirtualSMCAPI::addKey(KeyPSTR, vsmcPlugin.data, VirtualSMCAPI::valueWithFlt(0, new PSTR, SMC_KEY_ATTRIBUTE_READ));
+		VirtualSMCAPI::addKey(KeyVD0R, vsmcPlugin.data, VirtualSMCAPI::valueWithFlt(0, new VD0R, SMC_KEY_ATTRIBUTE_READ));
+		VirtualSMCAPI::addKey(KeyID0R, vsmcPlugin.data, VirtualSMCAPI::valueWithFlt(0, new ID0R, SMC_KEY_ATTRIBUTE_READ));
+	}
+
 	VirtualSMCAPI::addKey(KeyCHBI, vsmcPlugin.data, VirtualSMCAPI::valueWithUint16(0, new CHBI));
 	VirtualSMCAPI::addKey(KeyCHBV, vsmcPlugin.data, VirtualSMCAPI::valueWithUint16(8000, new CHBV));
 	VirtualSMCAPI::addKey(KeyCHLC, vsmcPlugin.data, VirtualSMCAPI::valueWithUint8(1, new CHLC));
