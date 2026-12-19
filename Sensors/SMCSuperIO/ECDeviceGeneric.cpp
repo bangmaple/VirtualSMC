@@ -18,6 +18,25 @@ namespace EC {
 
 	uint16_t ECDeviceGeneric::updateTachometer(uint8_t index) {
 		auto &t = tachometers[index];
+		if (t.method[0] != '\0') {
+			if (ec == nullptr) {
+				auto m = IOService::nameMatching("PNP0C09");
+				if (m != nullptr) {
+					auto it = IOService::getMatchingServices(m);
+					m->release();
+					if (it != nullptr) {
+						ec = OSDynamicCast(IOACPIPlatformDevice, it->getNextObject());
+						if (ec != nullptr)
+							ec->retain();
+						it->release();
+					}
+				}
+				if (ec == nullptr)
+					return 0;
+			}
+			UInt32 rpm = 0;
+			return ec->evaluateInteger(t.method, &rpm) == kIOReturnSuccess ? static_cast<uint16_t>(rpm) : 0;
+		}
 		auto val = readValue(t.addr, t.size == sizeof(uint16_t), t.bigEndian);
 		if (t.inverse)
 			val = (t.size == sizeof(uint16_t) ? 0xFFFF : 0xFF) - val;
@@ -86,6 +105,11 @@ namespace EC {
 			
 			snprintf(name, sizeof(name), "fan%u-dividend", i);
 			WIOKit::getOSDataValue(lpc, name, tachometers[i].dividend);
+
+			snprintf(name, sizeof(name), "fan%u-acpi", i);
+			auto method = OSDynamicCast(OSData, lpc->getProperty(name));
+			if (method != nullptr && method->getLength() >= 4)
+				memcpy(tachometers[i].method, method->getBytesNoCopy(), 4);
 
 			DBGLOG("ssio", "added tach%u at 0x%04X (%d bytes, %s)", i, tachometers[i].addr, tachometers[i].size,
 				   tachometers[i].bigEndian ? "big" : "little");

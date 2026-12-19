@@ -10,6 +10,7 @@
 
 #include "SuperIODevice.hpp"
 #include "ECDevice.hpp"
+#include <IOKit/acpi/IOACPIPlatformDevice.h>
 
 namespace EC {
 
@@ -30,7 +31,12 @@ namespace EC {
 			uint8_t size {sizeof(uint8_t)};
 			bool bigEndian {false};
 			bool inverse {false};
+			// fanN-acpi: 4-char method on the EC's ACPI device that returns RPM. Reading through AML keeps
+			// AppleACPIEC's serialisation; raw port I/O races it ("EC OBF=1 poll timed out").
+			char method[5] {};
 		};
+
+		IOACPIPlatformDevice *ec {nullptr};
 
 		Tachometer tachometers[MaxTachometerCount] {};
 
