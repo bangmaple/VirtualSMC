@@ -43,6 +43,15 @@ class EXPORT SMCBatteryManager : public IOService {
 	static constexpr SMC_KEY KeyBFCL = SMC_MAKE_IDENTIFIER('B','F','C','L');
 	static constexpr SMC_KEY KeyBNum = SMC_MAKE_IDENTIFIER('B','N','u','m');
 	static constexpr SMC_KEY KeyBRSC = SMC_MAKE_IDENTIFIER('B','R','S','C');
+	static constexpr SMC_KEY KeyBDVT = SMC_MAKE_IDENTIFIER('B','D','V','T');
+	static constexpr SMC_KEY KeyPDTR = SMC_MAKE_IDENTIFIER('P','D','T','R');
+	static constexpr SMC_KEY KeyPPBR = SMC_MAKE_IDENTIFIER('P','P','B','R');
+	static constexpr SMC_KEY KeyPSTR = SMC_MAKE_IDENTIFIER('P','S','T','R');
+	static constexpr SMC_KEY KeyVD0R = SMC_MAKE_IDENTIFIER('V','D','0','R');
+	static constexpr SMC_KEY KeyID0R = SMC_MAKE_IDENTIFIER('I','D','0','R');
+	static constexpr SMC_KEY KeyBCLM = SMC_MAKE_IDENTIFIER('B','C','L','M');
+	static constexpr SMC_KEY KeyCH0B = SMC_MAKE_IDENTIFIER('C','H','0','B');
+	static constexpr SMC_KEY KeyCH0C = SMC_MAKE_IDENTIFIER('C','H','0','C');
 	static constexpr SMC_KEY KeyBSIn = SMC_MAKE_IDENTIFIER('B','S','I','n');
 	static constexpr SMC_KEY KeyCHBI = SMC_MAKE_IDENTIFIER('C','H','B','I');
 	static constexpr SMC_KEY KeyCHBV = SMC_MAKE_IDENTIFIER('C','H','B','V');

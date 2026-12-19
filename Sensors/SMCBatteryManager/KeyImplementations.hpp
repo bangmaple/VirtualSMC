@@ -48,6 +48,23 @@ class CHBI : public BatKey { protected: SMC_RESULT readAccess() override; };
 class CHBV : public BatKey { protected: SMC_RESULT readAccess() override; };
 class CHLC : public BatKey { protected: SMC_RESULT readAccess() override; };
 
+// HP fork (battery-health-20261215): VAC-T capability flag and computed power keys
+class BDVT : public BatKey { protected: SMC_RESULT readAccess() override; SMC_RESULT writeAccess() override; };
+class PDTR : public BatKey { protected: SMC_RESULT readAccess() override; };
+class PPBR : public BatKey { protected: SMC_RESULT readAccess() override; };
+class PSTR : public BatKey { protected: SMC_RESULT readAccess() override; };
+class VD0R : public BatKey { protected: SMC_RESULT readAccess() override; };
+class BCLM : public BatKey { public: SMC_RESULT update(const SMC_DATA *src) override; };
+class CH0B : public BatKey { public: SMC_RESULT update(const SMC_DATA *src) override; };
+class CH0C : public BatKey { public: SMC_RESULT update(const SMC_DATA *src) override; };
+class ID0R : public BatKey { protected: SMC_RESULT readAccess() override; };
+
+/**
+ *  Prepare the power keys (called once from SMCBatteryManager::start, thread context).
+ *  @param psysAllowed  try the RAPL platform (Psys) energy counter, MSR 0x64D
+ */
+void powerKeysInit(bool psysAllowed);
+
 //TODO: implement these
 // class D0IR : public BatKey { using BatKey::BatKey; protected: SMC_RESULT readAccess() override; };
 // class D0VM : public BatKey { using BatKey::BatKey; protected: SMC_RESULT readAccess() override; };

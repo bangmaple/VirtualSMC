@@ -17,8 +17,18 @@ bool ACPIACAdapter::updateStatus() {
 		connected = acpi ? true : false;
 	}
 
+	// HP fork: optional adapter rating (watts) from the ACPI supplement method ACWT
+	UInt32 watts = 0;
+	if (connected && device->evaluateInteger(AcpiAdapterWatts, &watts) == kIOReturnSuccess) {
+		if (watts < 5 || watts > 250)
+			watts = 0;
+	} else {
+		watts = 0;
+	}
+
 	IOSimpleLockLock(adapterInfoLock);
 	adapterInfo->connected = connected;
+	adapterInfo->watts = watts;
 	IOSimpleLockUnlock(adapterInfoLock);
 
 	return connected;

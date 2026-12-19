@@ -22,6 +22,7 @@
 #include <IOKit/IOTimerEventSource.h>
 #include <Headers/kern_util.hpp>
 #include <stdatomic.h>
+#include <kern/thread_call.h>
 
 class EXPORT BatteryManager : public OSObject {
 	OSDeclareDefaultStructors(BatteryManager)
@@ -149,7 +150,36 @@ public:
 	 */
 	uint64_t lastAccess {0};
 
+	/**
+	 *  HP fork: charge control (BCLM / CH0B / CH0C), opt-in with boot-arg -smcbmchg
+	 */
+	_Atomic(uint8_t) chargeLimit;
+	_Atomic(uint8_t) chargeInhibitB;
+	_Atomic(uint8_t) chargeInhibitC;
+	bool chargeControlEnabled {false};
+
+	/**
+	 *  Prepare charge control (thread context, once)
+	 */
+	void chargeControlInit(bool enabled);
+
+	/**
+	 *  Ask for the charge-control state to be re-evaluated soon (safe from SMC key handlers)
+	 */
+	void chargeControlRequest();
+
 private:
+	/**
+	 *  HP fork: charge-control state, guarded by mainLock
+	 */
+	bool chargeInhibited {false};
+	bool chargeSynced {false};
+	bool chargeWantLast {false};
+	bool chargeMethodMissing {false};
+	thread_call_t chargeCall {nullptr};
+	void chargeControlApply();
+	static void chargeCallFunc(thread_call_param_t p0, thread_call_param_t p1);
+
 	/**
 	 *  The only allowed battery manager instance
 	 */

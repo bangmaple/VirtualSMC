@@ -86,6 +86,8 @@ void BatteryManager::checkDevices() {
 	}
 	DBGLOG("bmgr", "status batteriesConnected %d externalPowerConnected %d batteriesAreFull %d", batteriesConnected, externalPowerConnected, batteriesAreFull);
 
+	chargeControlApply();
+
 	if (decrementQuickPoll()) {
 		DBGLOG("bmgr", "quick poll");
 		timerEventSource->setTimeoutMS(ACPIBattery::QuickPollInterval);
@@ -385,3 +387,79 @@ void BatteryManager::createShared() {
 	atomic_init(&instance->handler, nullptr);
 }
 
+
+// ---------------------------------------------------------------------------------------------
+// HP fork (battery-health-20261215): charge control through SSDT-HPBATS CHGI (HP WMI SBTC mode 1)
+// ---------------------------------------------------------------------------------------------
+
+void BatteryManager::chargeControlInit(bool enabled) {
+	atomic_store_explicit(&chargeLimit, static_cast<uint8_t>(100), memory_order_release);
+	atomic_store_explicit(&chargeInhibitB, static_cast<uint8_t>(0), memory_order_release);
+	atomic_store_explicit(&chargeInhibitC, static_cast<uint8_t>(0), memory_order_release);
+	chargeControlEnabled = enabled;
+	chargeCall = thread_call_allocate(chargeCallFunc, this);
+	SYSLOG("bmgr", "charge control %s", enabled ? "enabled (-smcbmchg)" : "disabled (restore only)");
+}
+
+void BatteryManager::chargeControlRequest() {
+	if (chargeCall)
+		thread_call_enter(chargeCall);
+}
+
+void BatteryManager::chargeCallFunc(thread_call_param_t p0, thread_call_param_t) {
+	auto self = static_cast<BatteryManager *>(p0);
+	IOLockLock(self->mainLock);
+	self->chargeControlApply();
+	IOLockUnlock(self->mainLock);
+}
+
+void BatteryManager::chargeControlApply() {
+	if (batteriesCount == 0 || chargeMethodMissing)
+		return;
+
+	uint32_t remaining = 0, full = 0;
+	bool connected = false;
+	IOSimpleLockLock(stateLock);
+	connected = state.btInfo[0].connected;
+	remaining = state.btInfo[0].state.remainingCapacity;
+	full = state.btInfo[0].state.lastFullChargeCapacity;
+	IOSimpleLockUnlock(stateLock);
+	uint32_t soc = (full > 0 && full != BatteryInfo::ValueUnknown) ? (remaining * 100 + full / 2) / full : 0;
+
+	// Default (not opted in): want = false, which only undoes a mode 1 left over from an opted-in boot.
+	bool want = false;
+	if (chargeControlEnabled && connected) {
+		uint8_t lim = atomic_load_explicit(&chargeLimit, memory_order_acquire);
+		bool force = atomic_load_explicit(&chargeInhibitB, memory_order_acquire) ||
+					 atomic_load_explicit(&chargeInhibitC, memory_order_acquire);
+		if (force) {
+			want = true;
+		} else if (lim >= 20 && lim < 100) {
+			// stop at the limit, resume 3 % below it (like the SMC on Intel Macs)
+			want = chargeInhibited ? (soc + 3 > lim) : (soc >= lim);
+		}
+	}
+
+	if (chargeSynced && want == chargeInhibited)
+		return;
+	if (chargeSynced && want == chargeWantLast && !chargeInhibited && want)
+		return; // refused before for the same request, do not retry every poll
+
+	int rc = batteries[0].setChargeInhibit(want);
+	chargeWantLast = want;
+	if (rc == 0) {
+		if (chargeInhibited != want || !chargeSynced)
+			SYSLOG("bmgr", "charge %s (soc %u%%)", want ? "inhibited" : "allowed", soc);
+		chargeInhibited = want;
+		chargeSynced = true;
+	} else if (rc == 1) {
+		SYSLOG("bmgr", "charge inhibit refused: another HP battery-control mode is active");
+		chargeInhibited = false;
+		chargeSynced = true;
+	} else if (rc == -2) {
+		SYSLOG("bmgr", "no CHGI method (SSDT-HPBATS < v3.3), charge control off");
+		chargeMethodMissing = true;
+	} else {
+		DBGLOG("bmgr", "CHGI(%d) not ready (%d), retry later", want, rc);
+	}
+}

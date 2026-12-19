@@ -154,10 +154,19 @@ bool ACPIBattery::getBatteryInfo(BatteryInfo &bi, bool extended) {
 						averageRateAvailable = true;
 					if (!(supplementConfig & (1U << BSSTemperatureSMBusOnly)))
 						bi.state.publishTemperatureKey = true;
+					supplementManufactureDate = bi.manufactureDate;
+					supplementManufacturerData = bi.batteryManufacturerData;
 				}
 			}
 			supplement->release();
 		}
+	} else if (supplementConfig > 0) {
+		// Later static refreshes: re-apply the values read from CBIS on the first pass.
+		if (supplementConfig & (1U << BISManufactureDate))
+			bi.manufactureDate = supplementManufactureDate;
+		bi.batteryManufacturerData = supplementManufacturerData;
+		if (!(supplementConfig & (1U << BSSTemperatureSMBusOnly)))
+			bi.state.publishTemperatureKey = true;
 	}
 	DBGLOG("acpib", "supplement config %x", supplementConfig);
 
@@ -508,4 +517,19 @@ uint16_t ACPIBattery::calculateBatteryStatus() {
 	}
 
 	return value;
+}
+
+int ACPIBattery::setChargeInhibit(bool on) {
+	if (!device)
+		return -1;
+	OSNumber *arg = OSNumber::withNumber(on ? 1ULL : 0ULL, 32);
+	if (!arg)
+		return -1;
+	OSObject *params[1] = {arg};
+	UInt32 rc = 0xFF;
+	IOReturn r = device->evaluateInteger("CHGI", &rc, params, 1);
+	arg->release();
+	if (r != kIOReturnSuccess)
+		return -2;
+	return static_cast<int>(rc);
 }
